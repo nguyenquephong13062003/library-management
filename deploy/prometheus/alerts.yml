@@ -1,0 +1,46 @@
+groups:
+  - name: library
+    rules:
+      - alert: ServiceDown
+        expr: up{job="library"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.application }} is down"
+          description: "Prometheus has not reached it for over a minute. Look at docker compose ps and its logs."
+
+      - alert: HighErrorRate
+        expr: |
+          sum by (application) (rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+            / sum by (application) (rate(http_server_requests_seconds_count[5m])) > 0.05
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.application }} fails {{ $value | humanizePercentage }} of its requests"
+          description: "Search Kibana for service.name and log.level ERROR in the same period."
+
+      - alert: HighLatency
+        expr: |
+          histogram_quantile(0.95,
+            sum by (application, le) (rate(http_server_requests_seconds_bucket[5m]))) > 1
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.application }}: 5% of requests take longer than {{ $value | humanizeDuration }}"
+
+      - alert: DeadLetters
+        # The second part catches the first message: a new counter has no earlier value to grow from.
+        expr: |
+          increase(library_dead_letters_total[15m]) > 0
+            or (library_dead_letters_total > 0 unless library_dead_letters_total offset 15m)
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.application }} could not handle a message from {{ $labels.topic }}"
+          description: "The message is kept in the topic with the suffix .{{ $labels.application }}.dlt."
+
+      - alert: OutboxStuck
+        expr: library_outbox_waiting > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value }} events have been waiting for Kafka for over 5 minutes"

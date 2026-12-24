@@ -1,0 +1,568 @@
+openapi: 3.1.0
+info:
+  title: Library fine-service API
+  version: 1.0.0
+  description: Hợp đồng v1, duyệt ngày 23/12/2026
+servers:
+- url: http://localhost:8080
+security:
+- bearerAuth: []
+tags:
+- name: fine
+paths:
+  /api/v1/fines:
+    get:
+      operationId: listFines
+      summary: Danh sách khoản phạt
+      tags:
+      - fine
+      x-api-id: API-038
+      x-requirements:
+      - BR-022
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: OWN
+        SERVICE: '-'
+      parameters:
+      - name: memberId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: loanId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 50
+        description: Chỉ nhận field được khai báo, ví dụ createdAt,desc
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseListFineResponse'
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/fines
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/fines
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/fines
+                    errorCode: ACCESS_DENIED
+  /api/v1/fines/{id}:
+    get:
+      operationId: getFine
+      summary: Xem khoản phạt
+      tags:
+      - fine
+      x-api-id: API-039
+      x-requirements:
+      - BR-022
+      - BR-024
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: OWN
+        SERVICE: '-'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseFineResponse'
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/fines/{id}
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/fines/{id}
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/fines/{id}
+                    errorCode: ACCESS_DENIED
+        '404':
+          description: 'FINE_NOT_FOUND: Không tồn tại hoặc ngoài phạm vi dữ liệu'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                FINE_NOT_FOUND:
+                  value:
+                    type: about:blank
+                    title: Not Found
+                    status: 404
+                    detail: Không tồn tại hoặc ngoài phạm vi dữ liệu
+                    instance: /api/v1/fines/{id}
+                    errorCode: FINE_NOT_FOUND
+  /api/v1/fine-policies:
+    get:
+      operationId: listFinePolicies
+      summary: Lịch sử đơn giá phạt
+      tags:
+      - fine
+      x-api-id: API-040
+      x-requirements:
+      - BR-023
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: '-'
+        SERVICE: '-'
+      parameters:
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 50
+        description: Chỉ nhận field được khai báo, ví dụ createdAt,desc
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseListFinePolicyResponse'
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/fine-policies
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/fine-policies
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/fine-policies
+                    errorCode: ACCESS_DENIED
+    post:
+      operationId: createFinePolicy
+      summary: Đặt đơn giá phạt mới
+      tags:
+      - fine
+      x-api-id: API-041
+      x-requirements:
+      - BR-023
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: '-'
+        MEMBER: '-'
+        SERVICE: '-'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFinePolicyRequest'
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseFinePolicyResponse'
+          headers:
+            Location:
+              schema:
+                type: string
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/fine-policies
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/fine-policies
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/fine-policies
+                    errorCode: ACCESS_DENIED
+        '409':
+          description: 'FINE_POLICY_PERIOD_CONFLICT: Đã có chính sách bắt đầu từ ngày này trở đi'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                FINE_POLICY_PERIOD_CONFLICT:
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: Đã có chính sách bắt đầu từ ngày này trở đi
+                    instance: /api/v1/fine-policies
+                    errorCode: FINE_POLICY_PERIOD_CONFLICT
+        '422':
+          description: 'FINE_POLICY_START_IN_PAST: validFrom trước ngày mai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                FINE_POLICY_START_IN_PAST:
+                  value:
+                    type: about:blank
+                    title: Unprocessable Content
+                    status: 422
+                    detail: validFrom trước ngày mai
+                    instance: /api/v1/fine-policies
+                    errorCode: FINE_POLICY_START_IN_PAST
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    CreateFinePolicyRequest:
+      type: object
+      required:
+      - dailyRate
+      - validFrom
+      properties:
+        dailyRate:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 10000000
+          description: VND mỗi ngày trễ
+        validFrom:
+          type: string
+          format: date
+    FinePolicyResponse:
+      type: object
+      required:
+      - id
+      - dailyRate
+      - validFrom
+      properties:
+        id:
+          type: string
+          format: uuid
+        dailyRate:
+          type: number
+          description: VND
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+          description: Không có khi chính sách chưa kết thúc; khoảng [validFrom, validTo)
+    FineResponse:
+      type: object
+      required:
+      - id
+      - loanId
+      - memberId
+      - bookTitle
+      - dueOn
+      - returnedOn
+      - daysLate
+      - dailyRate
+      - amount
+      - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        loanId:
+          type: string
+          format: uuid
+        memberId:
+          type: string
+          format: uuid
+        bookTitle:
+          type: string
+        dueOn:
+          type: string
+          format: date
+        returnedOn:
+          type: string
+          format: date
+        daysLate:
+          type: integer
+        dailyRate:
+          type: number
+          description: VND
+        amount:
+          type: number
+          description: VND
+        createdAt:
+          type: string
+          format: date-time
+    ProblemDetail:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - errorCode
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errorCode:
+          type: string
+        traceId:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            required:
+            - field
+            - message
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+    PageMeta:
+      type: object
+      required:
+      - page
+      - size
+      - totalElements
+      - totalPages
+      properties:
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+    ApiResponseListFineResponse:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/FineResponse'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    ApiResponseFineResponse:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          $ref: '#/components/schemas/FineResponse'
+    ApiResponseListFinePolicyResponse:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/FinePolicyResponse'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    ApiResponseFinePolicyResponse:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          $ref: '#/components/schemas/FinePolicyResponse'

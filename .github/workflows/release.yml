@@ -1,0 +1,25 @@
+name: Release
+
+# A tag v1.2.3 brings the images already tested on main to production; nothing is built again.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: delivery-production
+  cancel-in-progress: false
+
+jobs:
+  production:
+    # The environment "production" must require a reviewer: that is the approval step.
+    uses: ./.github/workflows/deploy.yml
+    permissions:
+      contents: read
+      packages: read
+    with:
+      environment: production
+      image-tag: ${{ github.sha }}
+    secrets: inherit

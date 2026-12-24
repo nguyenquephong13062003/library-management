@@ -1,0 +1,157 @@
+name: CI
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check ${{ matrix.module }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      # One failing module must not hide the results of the others.
+      fail-fast: false
+      matrix:
+        module:
+          - gateway
+          - services/catalog-service
+          - services/member-service
+          - services/inventory-service
+          - services/circulation-service
+          - services/fine-service
+          - services/notification-service
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      # Formatting, unit and integration tests, architecture rules and minimum coverage.
+      - name: Gradle check
+        working-directory: ${{ matrix.module }}
+        run: ./gradlew check
+      - name: Name the artifact
+        if: always()
+        id: name
+        run: echo "module=$(basename '${{ matrix.module }}')" >> "$GITHUB_OUTPUT"
+      - name: Keep the test and coverage reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-report-${{ steps.name.outputs.module }}
+          path: |
+            ${{ matrix.module }}/build/reports
+            ${{ matrix.module }}/build/test-results
+          retention-days: 30
+
+  project-files:
+    name: Secrets, contracts and configuration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Search the history for secrets
+        run: >-
+          docker run --rm -v "$PWD:/repo:ro"
+          zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --redact --no-banner
+      - name: Validate the OpenAPI contracts
+        run: |
+          pipx install openapi-spec-validator==0.7.2
+          openapi-spec-validator contracts/*/openapi.yaml
+      - name: Test the alert rules
+        run: >-
+          docker run --rm -v "$PWD/deploy/prometheus:/rules:ro" --entrypoint promtool
+          prom/prometheus:v3.8.0 test rules /rules/alerts_test.yml
+      - name: Validate the Compose files
+        run: |
+          deploy/scripts/init-env.sh
+          docker compose config --quiet
+      - name: Check the shell scripts
+        run: shellcheck -x -P deploy/scripts deploy/scripts/*.sh
+
+  images:
+    name: Image ${{ matrix.image }}
+    needs: [check, project-files]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: gateway, context: gateway }
+          - { image: catalog-service, context: services/catalog-service }
+          - { image: member-service, context: services/member-service }
+          - { image: inventory-service, context: services/inventory-service }
+          - { image: circulation-service, context: services/circulation-service }
+          - { image: fine-service, context: services/fine-service }
+          - { image: notification-service, context: services/notification-service }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Registry names are lower case, repository names may not be.
+      - name: Choose the image name
+        id: name
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: echo "name=ghcr.io/${REPOSITORY,,}/${{ matrix.image }}:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          tags: ${{ steps.name.outputs.name }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          load: true
+          pull: true
+          # Never reuse this stage, or its security updates would be as old as the cache.
+          no-cache-filters: runtime
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+      # The version is pinned by digest: Trivy releases were tampered with in March 2026.
+      - name: Scan for vulnerabilities
+        env:
+          IMAGE: ${{ steps.name.outputs.name }}
+          TRIVY: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+        run: |
+          trivy() {
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$RUNNER_TEMP/trivy:/root/.cache/trivy" -v "$PWD:/work" -w /work "$TRIVY" "$@"
+          }
+          trivy image --scanners vuln --format table --output "trivy-${{ matrix.image }}.txt" "$IMAGE"
+          # Blocks only what can be fixed by an upgrade; the report above lists everything.
+          trivy image --scanners vuln --ignorefile .trivyignore --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE"
+      - name: Keep the scan report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trivy-${{ matrix.image }}
+          path: trivy-${{ matrix.image }}.txt
+          retention-days: 30
+      - name: Log in to the registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Pushes the image that was scanned instead of building it again.
+      - name: Push
+        if: github.event_name == 'push'
+        run: docker push "${{ steps.name.outputs.name }}"

@@ -1,0 +1,14 @@
+# For running a service with ./gradlew bootRun: opens the databases, Kafka and Redis on localhost.
+# Usage: docker compose -f compose.yaml -f compose.dev.yaml up -d <containers>
+x-dev-network: &dev
+  networks: [data, edge]
+
+services:
+  catalog-db: { <<: *dev, ports: ["127.0.0.1:5431:5432"] }
+  member-db: { <<: *dev, ports: ["127.0.0.1:5432:5432"] }
+  inventory-db: { <<: *dev, ports: ["127.0.0.1:5433:5432"] }
+  circulation-db: { <<: *dev, ports: ["127.0.0.1:5434:5432"] }
+  fine-db: { <<: *dev, ports: ["127.0.0.1:5435:5432"] }
+  notification-db: { <<: *dev, ports: ["127.0.0.1:5436:5432"] }
+  kafka: { <<: *dev, ports: ["127.0.0.1:9092:29092"] }
+  redis: { <<: *dev, ports: ["127.0.0.1:6379:6379"] }

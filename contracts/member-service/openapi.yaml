@@ -1,0 +1,1019 @@
+openapi: 3.1.0
+info:
+  title: Library member-service API
+  version: 1.0.0
+  description: Hợp đồng v1, duyệt ngày 23/12/2026
+servers:
+- url: http://localhost:8080
+security:
+- bearerAuth: []
+tags:
+- name: member
+paths:
+  /api/v1/members:
+    get:
+      operationId: listMembers
+      summary: Tìm độc giả
+      tags:
+      - member
+      x-api-id: API-016
+      x-requirements:
+      - BR-006
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: '-'
+        SERVICE: '-'
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+        description: Không phân biệt hoa thường và dấu
+      - name: cardStatus
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 50
+        description: Chỉ nhận field được khai báo, ví dụ createdAt,desc
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseListMemberSummaryResponse'
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/members
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/members
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/members
+                    errorCode: ACCESS_DENIED
+    post:
+      operationId: createMember
+      summary: Tạo độc giả và thẻ
+      tags:
+      - member
+      x-api-id: API-019
+      x-requirements:
+      - BR-006
+      - BR-008
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: '-'
+        SERVICE: '-'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMemberRequest'
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseMemberResponse'
+          headers:
+            Location:
+              schema:
+                type: string
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/members
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/members
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/members
+                    errorCode: ACCESS_DENIED
+        '409':
+          description: 'MEMBER_CARD_NUMBER_EXISTS: Số thẻ đã có; MEMBER_EMAIL_EXISTS: Email đã có; MEMBER_USER_EXISTS: Tài
+            khoản đã gắn với độc giả khác'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                MEMBER_CARD_NUMBER_EXISTS:
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: Số thẻ đã có
+                    instance: /api/v1/members
+                    errorCode: MEMBER_CARD_NUMBER_EXISTS
+                MEMBER_EMAIL_EXISTS:
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: Email đã có
+                    instance: /api/v1/members
+                    errorCode: MEMBER_EMAIL_EXISTS
+                MEMBER_USER_EXISTS:
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: Tài khoản đã gắn với độc giả khác
+                    instance: /api/v1/members
+                    errorCode: MEMBER_USER_EXISTS
+  /api/v1/members/me:
+    get:
+      operationId: getMyMember
+      summary: Xem hồ sơ của mình
+      tags:
+      - member
+      x-api-id: API-017
+      x-requirements:
+      - BR-006
+      x-permissions:
+        ADMIN: '-'
+        LIBRARIAN: '-'
+        MEMBER: OWN
+        SERVICE: '-'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseMemberResponse'
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/members/me
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/members/me
+                    errorCode: ACCESS_DENIED
+        '404':
+          description: 'MEMBER_NOT_FOUND: Không tồn tại hoặc ngoài phạm vi dữ liệu'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                MEMBER_NOT_FOUND:
+                  value:
+                    type: about:blank
+                    title: Not Found
+                    status: 404
+                    detail: Không tồn tại hoặc ngoài phạm vi dữ liệu
+                    instance: /api/v1/members/me
+                    errorCode: MEMBER_NOT_FOUND
+  /api/v1/members/{id}:
+    get:
+      operationId: getMember
+      summary: Xem độc giả
+      tags:
+      - member
+      x-api-id: API-018
+      x-requirements:
+      - BR-006
+      - BR-009
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: OWN
+        SERVICE: ALL
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseMemberResponse'
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/members/{id}
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/members/{id}
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/members/{id}
+                    errorCode: ACCESS_DENIED
+        '404':
+          description: 'MEMBER_NOT_FOUND: Không tồn tại hoặc ngoài phạm vi dữ liệu'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                MEMBER_NOT_FOUND:
+                  value:
+                    type: about:blank
+                    title: Not Found
+                    status: 404
+                    detail: Không tồn tại hoặc ngoài phạm vi dữ liệu
+                    instance: /api/v1/members/{id}
+                    errorCode: MEMBER_NOT_FOUND
+    put:
+      operationId: updateMember
+      summary: Sửa thông tin, gia hạn thẻ
+      tags:
+      - member
+      x-api-id: API-020
+      x-requirements:
+      - BR-006
+      - BR-008
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: '-'
+        SERVICE: '-'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMemberRequest'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseMemberResponse'
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/members/{id}
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/members/{id}
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/members/{id}
+                    errorCode: ACCESS_DENIED
+        '404':
+          description: 'MEMBER_NOT_FOUND: Không tồn tại hoặc ngoài phạm vi dữ liệu'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                MEMBER_NOT_FOUND:
+                  value:
+                    type: about:blank
+                    title: Not Found
+                    status: 404
+                    detail: Không tồn tại hoặc ngoài phạm vi dữ liệu
+                    instance: /api/v1/members/{id}
+                    errorCode: MEMBER_NOT_FOUND
+        '409':
+          description: 'MEMBER_EMAIL_EXISTS: Email đã có; VERSION_CONFLICT: version gửi lên đã cũ; MEMBER_CARD_CLOSED: Thẻ
+            đã đóng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                MEMBER_EMAIL_EXISTS:
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: Email đã có
+                    instance: /api/v1/members/{id}
+                    errorCode: MEMBER_EMAIL_EXISTS
+                VERSION_CONFLICT:
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: version gửi lên đã cũ
+                    instance: /api/v1/members/{id}
+                    errorCode: VERSION_CONFLICT
+                MEMBER_CARD_CLOSED:
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: Thẻ đã đóng
+                    instance: /api/v1/members/{id}
+                    errorCode: MEMBER_CARD_CLOSED
+  /api/v1/members/{id}/suspend:
+    post:
+      operationId: suspendMemberCard
+      summary: Khóa thẻ
+      tags:
+      - member
+      x-api-id: API-021
+      x-requirements:
+      - BR-007
+      - BR-008
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: '-'
+        SERVICE: '-'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseMemberResponse'
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/members/{id}/suspend
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/members/{id}/suspend
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/members/{id}/suspend
+                    errorCode: ACCESS_DENIED
+        '404':
+          description: 'MEMBER_NOT_FOUND: Không tồn tại hoặc ngoài phạm vi dữ liệu'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                MEMBER_NOT_FOUND:
+                  value:
+                    type: about:blank
+                    title: Not Found
+                    status: 404
+                    detail: Không tồn tại hoặc ngoài phạm vi dữ liệu
+                    instance: /api/v1/members/{id}/suspend
+                    errorCode: MEMBER_NOT_FOUND
+        '409':
+          description: 'MEMBER_CARD_STATUS_CONFLICT: Trạng thái thẻ không cho phép'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                MEMBER_CARD_STATUS_CONFLICT:
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: Trạng thái thẻ không cho phép
+                    instance: /api/v1/members/{id}/suspend
+                    errorCode: MEMBER_CARD_STATUS_CONFLICT
+  /api/v1/members/{id}/reactivate:
+    post:
+      operationId: reactivateMemberCard
+      summary: Mở khóa thẻ
+      tags:
+      - member
+      x-api-id: API-022
+      x-requirements:
+      - BR-007
+      - BR-008
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: '-'
+        SERVICE: '-'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseMemberResponse'
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/members/{id}/reactivate
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/members/{id}/reactivate
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/members/{id}/reactivate
+                    errorCode: ACCESS_DENIED
+        '404':
+          description: 'MEMBER_NOT_FOUND: Không tồn tại hoặc ngoài phạm vi dữ liệu'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                MEMBER_NOT_FOUND:
+                  value:
+                    type: about:blank
+                    title: Not Found
+                    status: 404
+                    detail: Không tồn tại hoặc ngoài phạm vi dữ liệu
+                    instance: /api/v1/members/{id}/reactivate
+                    errorCode: MEMBER_NOT_FOUND
+        '409':
+          description: 'MEMBER_CARD_STATUS_CONFLICT: Trạng thái thẻ không cho phép'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                MEMBER_CARD_STATUS_CONFLICT:
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: Trạng thái thẻ không cho phép
+                    instance: /api/v1/members/{id}/reactivate
+                    errorCode: MEMBER_CARD_STATUS_CONFLICT
+  /api/v1/members/{id}/close:
+    post:
+      operationId: closeMemberCard
+      summary: Đóng thẻ vĩnh viễn
+      tags:
+      - member
+      x-api-id: API-023
+      x-requirements:
+      - BR-007
+      - BR-008
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: '-'
+        SERVICE: '-'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseMemberResponse'
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/members/{id}/close
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/members/{id}/close
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/members/{id}/close
+                    errorCode: ACCESS_DENIED
+        '404':
+          description: 'MEMBER_NOT_FOUND: Không tồn tại hoặc ngoài phạm vi dữ liệu'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                MEMBER_NOT_FOUND:
+                  value:
+                    type: about:blank
+                    title: Not Found
+                    status: 404
+                    detail: Không tồn tại hoặc ngoài phạm vi dữ liệu
+                    instance: /api/v1/members/{id}/close
+                    errorCode: MEMBER_NOT_FOUND
+        '409':
+          description: 'MEMBER_CARD_STATUS_CONFLICT: Trạng thái thẻ không cho phép'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                MEMBER_CARD_STATUS_CONFLICT:
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: Trạng thái thẻ không cho phép
+                    instance: /api/v1/members/{id}/close
+                    errorCode: MEMBER_CARD_STATUS_CONFLICT
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    CreateMemberRequest:
+      type: object
+      required:
+      - userId
+      - cardNumber
+      - fullName
+      - email
+      - cardExpiresOn
+      properties:
+        userId:
+          type: string
+          format: uuid
+        cardNumber:
+          type: string
+          minLength: 1
+          maxLength: 20
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        email:
+          type: string
+          minLength: 1
+          maxLength: 254
+          format: email
+        phone:
+          type: string
+          maxLength: 20
+        cardExpiresOn:
+          type: string
+          format: date
+    UpdateMemberRequest:
+      type: object
+      required:
+      - fullName
+      - email
+      - cardExpiresOn
+      - version
+      properties:
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        email:
+          type: string
+          minLength: 1
+          maxLength: 254
+          format: email
+        phone:
+          type: string
+          maxLength: 20
+        cardExpiresOn:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
+    MemberSummaryResponse:
+      type: object
+      required:
+      - id
+      - cardNumber
+      - fullName
+      - cardStatus
+      - cardExpiresOn
+      properties:
+        id:
+          type: string
+          format: uuid
+        cardNumber:
+          type: string
+        fullName:
+          type: string
+        cardStatus:
+          type: string
+          description: Client phải xử lý được giá trị chưa biết
+          examples:
+          - ACTIVE
+          x-known-values:
+          - ACTIVE
+          - SUSPENDED
+          - CLOSED
+        cardExpiresOn:
+          type: string
+          format: date
+    MemberResponse:
+      type: object
+      required:
+      - id
+      - userId
+      - cardNumber
+      - fullName
+      - email
+      - cardStatus
+      - cardExpiresOn
+      - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        cardNumber:
+          type: string
+        fullName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        cardStatus:
+          type: string
+          description: Client phải xử lý được giá trị chưa biết
+          examples:
+          - ACTIVE
+          x-known-values:
+          - ACTIVE
+          - SUSPENDED
+          - CLOSED
+        cardExpiresOn:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
+    ProblemDetail:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - errorCode
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errorCode:
+          type: string
+        traceId:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            required:
+            - field
+            - message
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+    PageMeta:
+      type: object
+      required:
+      - page
+      - size
+      - totalElements
+      - totalPages
+      properties:
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+    ApiResponseListMemberSummaryResponse:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberSummaryResponse'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    ApiResponseMemberResponse:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          $ref: '#/components/schemas/MemberResponse'

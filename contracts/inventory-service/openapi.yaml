@@ -1,0 +1,1000 @@
+openapi: 3.1.0
+info:
+  title: Library inventory-service API
+  version: 1.0.0
+  description: Hợp đồng v1, duyệt ngày 23/12/2026
+servers:
+- url: http://localhost:8080
+security:
+- bearerAuth: []
+tags:
+- name: inventory
+paths:
+  /api/v1/book-copies:
+    get:
+      operationId: listBookCopies
+      summary: Danh sách bản sao
+      tags:
+      - inventory
+      x-api-id: API-024
+      x-requirements:
+      - BR-010
+      - BR-011
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: '-'
+        SERVICE: '-'
+      parameters:
+      - name: bookId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: barcode
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 50
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 50
+        description: Chỉ nhận field được khai báo, ví dụ createdAt,desc
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseListBookCopyResponse'
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/book-copies
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/book-copies
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/book-copies
+                    errorCode: ACCESS_DENIED
+    post:
+      operationId: createBookCopy
+      summary: Thêm bản sao
+      tags:
+      - inventory
+      x-api-id: API-027
+      x-requirements:
+      - BR-010
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: '-'
+        SERVICE: '-'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookCopyRequest'
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBookCopyResponse'
+          headers:
+            Location:
+              schema:
+                type: string
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/book-copies
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/book-copies
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/book-copies
+                    errorCode: ACCESS_DENIED
+        '409':
+          description: 'BOOK_COPY_BARCODE_EXISTS: Mã vạch đã có'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                BOOK_COPY_BARCODE_EXISTS:
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: Mã vạch đã có
+                    instance: /api/v1/book-copies
+                    errorCode: BOOK_COPY_BARCODE_EXISTS
+        '422':
+          description: 'BOOK_COPY_BOOK_INVALID: Đầu sách không tồn tại'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                BOOK_COPY_BOOK_INVALID:
+                  value:
+                    type: about:blank
+                    title: Unprocessable Content
+                    status: 422
+                    detail: Đầu sách không tồn tại
+                    instance: /api/v1/book-copies
+                    errorCode: BOOK_COPY_BOOK_INVALID
+        '503':
+          description: 'DEPENDENCY_UNAVAILABLE: Service phụ thuộc không phản hồi'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                DEPENDENCY_UNAVAILABLE:
+                  value:
+                    type: about:blank
+                    title: Service Unavailable
+                    status: 503
+                    detail: Service phụ thuộc không phản hồi
+                    instance: /api/v1/book-copies
+                    errorCode: DEPENDENCY_UNAVAILABLE
+  /api/v1/book-copies/availability:
+    get:
+      operationId: getBookAvailability
+      summary: Số bản sao khả dụng của một đầu sách
+      tags:
+      - inventory
+      x-api-id: API-025
+      x-requirements:
+      - BR-012
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: ALL
+        SERVICE: ALL
+      parameters:
+      - name: bookId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBookAvailabilityResponse'
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/book-copies/availability
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/book-copies/availability
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/book-copies/availability
+                    errorCode: ACCESS_DENIED
+  /api/v1/book-copies/{id}:
+    get:
+      operationId: getBookCopy
+      summary: Xem bản sao
+      tags:
+      - inventory
+      x-api-id: API-026
+      x-requirements:
+      - BR-011
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: '-'
+        SERVICE: '-'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBookCopyResponse'
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/book-copies/{id}
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/book-copies/{id}
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/book-copies/{id}
+                    errorCode: ACCESS_DENIED
+        '404':
+          description: 'BOOK_COPY_NOT_FOUND: Không tồn tại hoặc ngoài phạm vi dữ liệu'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                BOOK_COPY_NOT_FOUND:
+                  value:
+                    type: about:blank
+                    title: Not Found
+                    status: 404
+                    detail: Không tồn tại hoặc ngoài phạm vi dữ liệu
+                    instance: /api/v1/book-copies/{id}
+                    errorCode: BOOK_COPY_NOT_FOUND
+  /api/v1/book-copies/{id}/mark-damaged:
+    post:
+      operationId: markDamagedBookCopy
+      summary: Đánh dấu hỏng
+      tags:
+      - inventory
+      x-api-id: API-028
+      x-requirements:
+      - BR-011
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: '-'
+        SERVICE: '-'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBookCopyResponse'
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/book-copies/{id}/mark-damaged
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/book-copies/{id}/mark-damaged
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/book-copies/{id}/mark-damaged
+                    errorCode: ACCESS_DENIED
+        '404':
+          description: 'BOOK_COPY_NOT_FOUND: Không tồn tại hoặc ngoài phạm vi dữ liệu'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                BOOK_COPY_NOT_FOUND:
+                  value:
+                    type: about:blank
+                    title: Not Found
+                    status: 404
+                    detail: Không tồn tại hoặc ngoài phạm vi dữ liệu
+                    instance: /api/v1/book-copies/{id}/mark-damaged
+                    errorCode: BOOK_COPY_NOT_FOUND
+        '409':
+          description: 'BOOK_COPY_STATUS_CONFLICT: Trạng thái bản sao không cho phép'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                BOOK_COPY_STATUS_CONFLICT:
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: Trạng thái bản sao không cho phép
+                    instance: /api/v1/book-copies/{id}/mark-damaged
+                    errorCode: BOOK_COPY_STATUS_CONFLICT
+  /api/v1/book-copies/{id}/mark-repaired:
+    post:
+      operationId: markRepairedBookCopy
+      summary: Đưa bản sao đã sửa vào dùng
+      tags:
+      - inventory
+      x-api-id: API-029
+      x-requirements:
+      - BR-011
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: '-'
+        SERVICE: '-'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBookCopyResponse'
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/book-copies/{id}/mark-repaired
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/book-copies/{id}/mark-repaired
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/book-copies/{id}/mark-repaired
+                    errorCode: ACCESS_DENIED
+        '404':
+          description: 'BOOK_COPY_NOT_FOUND: Không tồn tại hoặc ngoài phạm vi dữ liệu'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                BOOK_COPY_NOT_FOUND:
+                  value:
+                    type: about:blank
+                    title: Not Found
+                    status: 404
+                    detail: Không tồn tại hoặc ngoài phạm vi dữ liệu
+                    instance: /api/v1/book-copies/{id}/mark-repaired
+                    errorCode: BOOK_COPY_NOT_FOUND
+        '409':
+          description: 'BOOK_COPY_STATUS_CONFLICT: Trạng thái bản sao không cho phép'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                BOOK_COPY_STATUS_CONFLICT:
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: Trạng thái bản sao không cho phép
+                    instance: /api/v1/book-copies/{id}/mark-repaired
+                    errorCode: BOOK_COPY_STATUS_CONFLICT
+  /api/v1/book-copies/{id}/mark-lost:
+    post:
+      operationId: markLostBookCopy
+      summary: Đánh dấu mất
+      tags:
+      - inventory
+      x-api-id: API-030
+      x-requirements:
+      - BR-011
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: '-'
+        SERVICE: '-'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBookCopyResponse'
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/book-copies/{id}/mark-lost
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/book-copies/{id}/mark-lost
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/book-copies/{id}/mark-lost
+                    errorCode: ACCESS_DENIED
+        '404':
+          description: 'BOOK_COPY_NOT_FOUND: Không tồn tại hoặc ngoài phạm vi dữ liệu'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                BOOK_COPY_NOT_FOUND:
+                  value:
+                    type: about:blank
+                    title: Not Found
+                    status: 404
+                    detail: Không tồn tại hoặc ngoài phạm vi dữ liệu
+                    instance: /api/v1/book-copies/{id}/mark-lost
+                    errorCode: BOOK_COPY_NOT_FOUND
+        '409':
+          description: 'BOOK_COPY_STATUS_CONFLICT: Trạng thái bản sao không cho phép'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                BOOK_COPY_STATUS_CONFLICT:
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: Trạng thái bản sao không cho phép
+                    instance: /api/v1/book-copies/{id}/mark-lost
+                    errorCode: BOOK_COPY_STATUS_CONFLICT
+  /api/v1/copy-reservations:
+    post:
+      operationId: reserveCopy
+      summary: Giữ bản sao cho phiếu (nội bộ, idempotent theo loanId)
+      tags:
+      - inventory
+      x-api-id: API-031
+      x-requirements:
+      - BR-013
+      - BR-014
+      - BR-015
+      - BR-031
+      x-permissions:
+        ADMIN: '-'
+        LIBRARIAN: '-'
+        MEMBER: '-'
+        SERVICE: ALL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCopyReservationRequest'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseCopyReservationResponse'
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/copy-reservations
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/copy-reservations
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/copy-reservations
+                    errorCode: ACCESS_DENIED
+        '409':
+          description: 'COPY_RESERVATION_RELEASED: Phiếu này đã được nhả'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                COPY_RESERVATION_RELEASED:
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: Phiếu này đã được nhả
+                    instance: /api/v1/copy-reservations
+                    errorCode: COPY_RESERVATION_RELEASED
+        '422':
+          description: 'NO_COPY_AVAILABLE: Hết bản sao'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                NO_COPY_AVAILABLE:
+                  value:
+                    type: about:blank
+                    title: Unprocessable Content
+                    status: 422
+                    detail: Hết bản sao
+                    instance: /api/v1/copy-reservations
+                    errorCode: NO_COPY_AVAILABLE
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    CreateBookCopyRequest:
+      type: object
+      required:
+      - bookId
+      - barcode
+      properties:
+        bookId:
+          type: string
+          format: uuid
+        barcode:
+          type: string
+          minLength: 1
+          maxLength: 50
+    BookCopyResponse:
+      type: object
+      required:
+      - id
+      - bookId
+      - barcode
+      - status
+      - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        bookId:
+          type: string
+          format: uuid
+        barcode:
+          type: string
+        status:
+          type: string
+          description: Client phải xử lý được giá trị chưa biết
+          examples:
+          - AVAILABLE
+          x-known-values:
+          - AVAILABLE
+          - ON_LOAN
+          - DAMAGED
+          - LOST
+        version:
+          type: integer
+          format: int64
+    BookAvailabilityResponse:
+      type: object
+      required:
+      - bookId
+      - totalCopies
+      - availableCopies
+      properties:
+        bookId:
+          type: string
+          format: uuid
+        totalCopies:
+          type: integer
+        availableCopies:
+          type: integer
+    CreateCopyReservationRequest:
+      type: object
+      required:
+      - loanId
+      - bookId
+      properties:
+        loanId:
+          type: string
+          format: uuid
+        bookId:
+          type: string
+          format: uuid
+    CopyReservationResponse:
+      type: object
+      required:
+      - loanId
+      - bookCopyId
+      - barcode
+      - status
+      properties:
+        loanId:
+          type: string
+          format: uuid
+        bookCopyId:
+          type: string
+          format: uuid
+        barcode:
+          type: string
+        status:
+          type: string
+          description: Client phải xử lý được giá trị chưa biết
+          examples:
+          - HELD
+          x-known-values:
+          - HELD
+          - RELEASED
+    ProblemDetail:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - errorCode
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errorCode:
+          type: string
+        traceId:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            required:
+            - field
+            - message
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+    PageMeta:
+      type: object
+      required:
+      - page
+      - size
+      - totalElements
+      - totalPages
+      properties:
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+    ApiResponseListBookCopyResponse:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookCopyResponse'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    ApiResponseBookAvailabilityResponse:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          $ref: '#/components/schemas/BookAvailabilityResponse'
+    ApiResponseBookCopyResponse:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          $ref: '#/components/schemas/BookCopyResponse'
+    ApiResponseCopyReservationResponse:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          $ref: '#/components/schemas/CopyReservationResponse'

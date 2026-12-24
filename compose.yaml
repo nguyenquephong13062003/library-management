@@ -1,0 +1,304 @@
+# The whole system on one host: databases, broker, identity provider, six services and the gateway.
+# Add compose.monitoring.yaml and compose.logging.yaml through COMPOSE_FILE in .env.
+name: library
+
+x-restart: &restart
+  restart: unless-stopped
+
+x-postgres: &postgres
+  <<: *restart
+  image: postgres:18-alpine
+  networks: [data]
+  deploy:
+    resources:
+      limits: { cpus: "0.5", memory: 256M }
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+    interval: 5s
+    timeout: 3s
+    retries: 20
+
+x-app: &app
+  <<: *restart
+  networks: [backend, data]
+  # Longer than the 30s Spring Boot allows running requests to finish.
+  stop_grace_period: 40s
+  # The name lets Fluent Bit tell application logs from the logs of other containers.
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3", tag: "app/{{.Name}}" }
+  deploy:
+    resources:
+      limits: { cpus: "1.0", memory: 640M }
+  # The JRE image has no curl, so bash opens the connection itself.
+  healthcheck:
+    test:
+      - CMD
+      - bash
+      - -c
+      - >-
+        exec 3<>/dev/tcp/127.0.0.1/9090
+        && printf 'GET /actuator/health/readiness HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3
+        && head -n 1 <&3 | grep -q ' 200'
+    interval: 10s
+    timeout: 5s
+    retries: 6
+    start_period: 120s
+    start_interval: 3s
+
+x-app-environment: &app-environment
+  SPRING_PROFILES_ACTIVE: prod
+  SERVER_PORT: 8080
+  MANAGEMENT_SERVER_PORT: 9090
+  OIDC_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL}/realms/library
+  OIDC_JWK_SET_URI: http://keycloak:8080/realms/library/protocol/openid-connect/certs
+  # Leaves room for metaspace, threads and buffers below the 640M container limit.
+  JAVA_TOOL_OPTIONS: -Xmx320m
+
+services:
+  catalog-db:
+    <<: *postgres
+    environment: { POSTGRES_DB: catalog, POSTGRES_USER: catalog, POSTGRES_PASSWORD: "${CATALOG_DB_PASSWORD:?}" }
+    volumes: [catalog-db:/var/lib/postgresql]
+
+  member-db:
+    <<: *postgres
+    environment: { POSTGRES_DB: member, POSTGRES_USER: member, POSTGRES_PASSWORD: "${MEMBER_DB_PASSWORD:?}" }
+    volumes: [member-db:/var/lib/postgresql]
+
+  inventory-db:
+    <<: *postgres
+    environment: { POSTGRES_DB: inventory, POSTGRES_USER: inventory, POSTGRES_PASSWORD: "${INVENTORY_DB_PASSWORD:?}" }
+    volumes: [inventory-db:/var/lib/postgresql]
+
+  circulation-db:
+    <<: *postgres
+    environment: { POSTGRES_DB: circulation, POSTGRES_USER: circulation, POSTGRES_PASSWORD: "${CIRCULATION_DB_PASSWORD:?}" }
+    volumes: [circulation-db:/var/lib/postgresql]
+
+  fine-db:
+    <<: *postgres
+    environment: { POSTGRES_DB: fine, POSTGRES_USER: fine, POSTGRES_PASSWORD: "${FINE_DB_PASSWORD:?}" }
+    volumes: [fine-db:/var/lib/postgresql]
+
+  notification-db:
+    <<: *postgres
+    environment: { POSTGRES_DB: notification, POSTGRES_USER: notification, POSTGRES_PASSWORD: "${NOTIFICATION_DB_PASSWORD:?}" }
+    volumes: [notification-db:/var/lib/postgresql]
+
+  keycloak-db:
+    <<: *postgres
+    environment: { POSTGRES_DB: keycloak, POSTGRES_USER: keycloak, POSTGRES_PASSWORD: "${KEYCLOAK_DB_PASSWORD:?}" }
+    volumes: [keycloak-db:/var/lib/postgresql]
+
+  kafka:
+    <<: *restart
+    image: apache/kafka:4.1.1
+    networks: [data]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://localhost:9093,HOST://:29092
+      # HOST is only reachable when compose.dev.yaml publishes it.
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Topics are declared by the services, so a misspelled name fails instead of being created.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+    volumes: [kafka-data:/var/lib/kafka/data]
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 1G }
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  redis:
+    <<: *restart
+    image: redis:8-alpine
+    # Only rate-limit counters live here, so nothing is written to disk.
+    command: ["redis-server", "--save", "", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    networks: [data]
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 128M }
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  keycloak:
+    <<: *restart
+    image: keycloak/keycloak:26.4
+    command: ["start", "--import-realm"]
+    networks: [edge, backend, data]
+    ports: ["${BIND_ADDRESS:-127.0.0.1}:8180:8080"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak # not a secret, gitleaks:allow
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:?}
+      # TLS ends at the reverse proxy in front of this host.
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?}
+      # Read by the realm file on the first start only.
+      CIRCULATION_CLIENT_SECRET: ${CIRCULATION_CLIENT_SECRET:?}
+      INVENTORY_CLIENT_SECRET: ${INVENTORY_CLIENT_SECRET:?}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?}
+    volumes: [./deploy/keycloak:/opt/keycloak/data/import:ro]
+    depends_on:
+      keycloak-db: { condition: service_healthy }
+    deploy:
+      resources:
+        limits: { cpus: "1.5", memory: 1G }
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000
+          && printf 'GET /health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3
+          && head -n 1 <&3 | grep -q ' 200'
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 120s
+      start_interval: 3s
+
+  catalog-service:
+    <<: *app
+    image: ${IMAGE_REGISTRY:-library}/catalog-service:${IMAGE_TAG:-dev}
+    build: services/catalog-service
+    environment:
+      <<: *app-environment
+      DB_URL: jdbc:postgresql://catalog-db:5432/catalog
+      DB_PASSWORD: ${CATALOG_DB_PASSWORD:?}
+    depends_on:
+      catalog-db: { condition: service_healthy }
+
+  member-service:
+    <<: *app
+    image: ${IMAGE_REGISTRY:-library}/member-service:${IMAGE_TAG:-dev}
+    build: services/member-service
+    environment:
+      <<: *app-environment
+      DB_URL: jdbc:postgresql://member-db:5432/member
+      DB_PASSWORD: ${MEMBER_DB_PASSWORD:?}
+    depends_on:
+      member-db: { condition: service_healthy }
+
+  inventory-service:
+    <<: *app
+    image: ${IMAGE_REGISTRY:-library}/inventory-service:${IMAGE_TAG:-dev}
+    build: services/inventory-service
+    environment:
+      <<: *app-environment
+      DB_URL: jdbc:postgresql://inventory-db:5432/inventory
+      DB_PASSWORD: ${INVENTORY_DB_PASSWORD:?}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      OIDC_TOKEN_URI: http://keycloak:8080/realms/library/protocol/openid-connect/token
+      SERVICE_CLIENT_SECRET: ${INVENTORY_CLIENT_SECRET:?}
+      CATALOG_SERVICE_URL: http://catalog-service:8080
+    depends_on:
+      inventory-db: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  circulation-service:
+    <<: *app
+    image: ${IMAGE_REGISTRY:-library}/circulation-service:${IMAGE_TAG:-dev}
+    build: services/circulation-service
+    environment:
+      <<: *app-environment
+      DB_URL: jdbc:postgresql://circulation-db:5432/circulation
+      DB_PASSWORD: ${CIRCULATION_DB_PASSWORD:?}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      OIDC_TOKEN_URI: http://keycloak:8080/realms/library/protocol/openid-connect/token
+      SERVICE_CLIENT_SECRET: ${CIRCULATION_CLIENT_SECRET:?}
+      CATALOG_SERVICE_URL: http://catalog-service:8080
+      MEMBER_SERVICE_URL: http://member-service:8080
+      INVENTORY_SERVICE_URL: http://inventory-service:8080
+      REMINDER_CRON: ${REMINDER_CRON:-0 0 8 * * *}
+    depends_on:
+      circulation-db: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  fine-service:
+    <<: *app
+    image: ${IMAGE_REGISTRY:-library}/fine-service:${IMAGE_TAG:-dev}
+    build: services/fine-service
+    environment:
+      <<: *app-environment
+      DB_URL: jdbc:postgresql://fine-db:5432/fine
+      DB_PASSWORD: ${FINE_DB_PASSWORD:?}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      fine-db: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  notification-service:
+    <<: *app
+    image: ${IMAGE_REGISTRY:-library}/notification-service:${IMAGE_TAG:-dev}
+    build: services/notification-service
+    environment:
+      <<: *app-environment
+      DB_URL: jdbc:postgresql://notification-db:5432/notification
+      DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      notification-db: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  gateway:
+    <<: *app
+    image: ${IMAGE_REGISTRY:-library}/gateway:${IMAGE_TAG:-dev}
+    build: gateway
+    networks: [edge, backend, data]
+    ports: ["${BIND_ADDRESS:-127.0.0.1}:8080:8080"]
+    environment:
+      <<: *app-environment
+      REDIS_HOST: redis
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+      CATALOG_SERVICE_URL: http://catalog-service:8080
+      MEMBER_SERVICE_URL: http://member-service:8080
+      INVENTORY_SERVICE_URL: http://inventory-service:8080
+      CIRCULATION_SERVICE_URL: http://circulation-service:8080
+      FINE_SERVICE_URL: http://fine-service:8080
+      NOTIFICATION_SERVICE_URL: http://notification-service:8080
+    # The gateway starts without the services: it answers 503 for the ones that are down.
+    depends_on:
+      redis: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+
+networks:
+  edge:
+  backend:
+    internal: true
+  data:
+    internal: true
+
+volumes:
+  catalog-db:
+  member-db:
+  inventory-db:
+  circulation-db:
+  fine-db:
+  notification-db:
+  keycloak-db:
+  kafka-data:

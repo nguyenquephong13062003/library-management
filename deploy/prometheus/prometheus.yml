@@ -1,0 +1,27 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files: [alerts.yml]
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: [alertmanager:9093]
+
+scrape_configs:
+  - job_name: library
+    metrics_path: /actuator/prometheus
+    # The services label their own metrics with application too; keep that label as it is.
+    honor_labels: true
+    static_configs:
+      - { targets: ["gateway:9090"], labels: { application: gateway } }
+      - { targets: ["catalog-service:9090"], labels: { application: catalog-service } }
+      - { targets: ["member-service:9090"], labels: { application: member-service } }
+      - { targets: ["inventory-service:9090"], labels: { application: inventory-service } }
+      - { targets: ["circulation-service:9090"], labels: { application: circulation-service } }
+      - { targets: ["fine-service:9090"], labels: { application: fine-service } }
+      - { targets: ["notification-service:9090"], labels: { application: notification-service } }
+    metric_relabel_configs:
+      # Health checks and scrapes are not user traffic and would hide a real error rate.
+      - { source_labels: [uri], regex: "/actuator/.*", action: drop }

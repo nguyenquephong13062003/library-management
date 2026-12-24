@@ -1,0 +1,64 @@
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      image-tag:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  deploy:
+    name: Deploy to ${{ inputs.environment }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: ${{ inputs.environment }}
+    env:
+      IMAGE_TAG: ${{ inputs.image-tag }}
+      TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/library-management' }}
+    steps:
+      - name: Accept only a full commit SHA
+        run: '[[ $IMAGE_TAG =~ ^[0-9a-f]{40}$ ]]'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Compose files and scripts of the same version as the images.
+          ref: ${{ inputs.image-tag }}
+          persist-credentials: false
+      - name: Prepare SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519; printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts)
+      # .env and deploy/history.log live only on the server and are not in the archive.
+      - name: Copy the configuration
+        run: |
+          # shellcheck disable=SC2029  # the values come from this job, not from the server
+          tar cz compose.yaml compose.monitoring.yaml compose.logging.yaml .env.example deploy |
+            ssh "$TARGET" "mkdir -p '$DEPLOY_PATH' && tar xz -C '$DEPLOY_PATH'"
+      # The token is valid for this job only and goes through stdin, never the command line.
+      - name: Start the version, test it, go back if it fails
+        env:
+          REPOSITORY: ${{ github.repository }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          # shellcheck disable=SC2029  # the values come from this job, not from the server
+          printf '%s' "$TOKEN" | ssh "$TARGET" "
+            set -euo pipefail
+            cd '$DEPLOY_PATH'
+            test -f .env || { echo 'Create .env on the server first, see README'; exit 1; }
+            DOCKER_CONFIG=\$(mktemp -d); export DOCKER_CONFIG
+            trap 'rm -rf \"\$DOCKER_CONFIG\"' EXIT
+            docker login ghcr.io --username '$ACTOR' --password-stdin
+            deploy/scripts/deploy.sh '$IMAGE_TAG' 'ghcr.io/${REPOSITORY,,}'
+          "

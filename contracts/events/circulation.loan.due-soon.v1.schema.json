@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "circulation.loan.due-soon.v1",
+  "description": "Phiếu mượn sắp đến hạn trả",
+  "type": "object",
+  "required": [
+    "messageId",
+    "occurredAt",
+    "schemaVersion",
+    "correlationId",
+    "loanId",
+    "memberId",
+    "memberUserId",
+    "bookTitle",
+    "dueOn"
+  ],
+  "properties": {
+    "messageId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Dùng để bỏ qua sự kiện nhận trùng"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "traceId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "correlationId": {
+      "type": "string"
+    },
+    "loanId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Cũng là Kafka key"
+    },
+    "memberId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "memberUserId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Tài khoản Keycloak của độc giả"
+    },
+    "bookTitle": {
+      "type": "string"
+    },
+    "dueOn": {
+      "type": "string",
+      "format": "date",
+      "description": "Hạn trả cuối cùng, theo giờ Việt Nam"
+    }
+  },
+  "examples": [
+    {
+      "messageId": "0197a1b2-0000-7000-8000-000000000001",
+      "occurredAt": "2026-12-23T03:00:00Z",
+      "schemaVersion": 1,
+      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "correlationId": "demo-1",
+      "loanId": "0197a1b2-0000-7000-8000-000000000002",
+      "memberId": "0197a1b2-0000-7000-8000-000000000003",
+      "memberUserId": "0197a1b2-0000-7000-8000-000000000004",
+      "bookTitle": "Dế Mèn phiêu lưu ký",
+      "dueOn": "2026-12-25"
+    }
+  ]
+}

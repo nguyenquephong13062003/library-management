@@ -1,0 +1,61 @@
+# Reads the log files of all containers and keeps the lines of the application containers.
+service:
+  flush: 2
+  log_level: warn
+  storage.path: /var/lib/fluent-bit/buffer
+
+parsers:
+  - name: docker
+    format: json
+    time_key: time
+    time_format: "%Y-%m-%dT%H:%M:%S.%LZ"
+  - name: ecs
+    format: json
+    time_key: "@timestamp"
+    time_format: "%Y-%m-%dT%H:%M:%S.%LZ"
+    time_keep: off
+
+pipeline:
+  inputs:
+    - name: tail
+      tag: containers
+      path: /var/lib/docker/containers/*/*-json.log
+      parser: docker
+      db: /var/lib/fluent-bit/tail.db
+      read_from_head: on
+      refresh_interval: 5
+      mem_buf_limit: 32MB
+      storage.type: filesystem
+
+  filters:
+    # Compose sets the log tag app/<container> only on the application containers.
+    - name: grep
+      match: containers
+      regex: $attrs['tag'] ^app/
+    # Lines that are not JSON, such as JVM messages, stay as they are in the field "log".
+    - name: parser
+      match: containers
+      key_name: log
+      parser: ecs
+      preserve_key: off
+      reserve_data: on
+    - name: lua
+      match: containers
+      script: /fluent-bit/etc/library/normalize.lua
+      call: normalize
+
+  outputs:
+    - name: es
+      match: containers
+      host: elasticsearch
+      port: 9200
+      index: logs-library-default
+      write_operation: create
+      suppress_type_name: on
+      time_key: "@timestamp"
+      time_key_nanos: on
+      # The record ID is derived from the line, so a retried batch does not store it twice.
+      generate_id: on
+      retry_limit: 10
+      trace_error: on
+      storage.total_limit_size: 256M

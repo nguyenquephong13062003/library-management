@@ -1,0 +1,43 @@
+$ deploy/scripts/deploy.sh bad    # fine-service in this version cannot start
+container library-fine-service-1 is unhealthy
+2026-12-23T11:39:34Z FAILED library bad, going back to library good
+ok    login
+ok    /api/v1/books -> 401
+ok    /api/v1/books?size=1 -> 200
+ok    /api/v1/members?size=1 -> 200
+ok    /api/v1/book-copies?size=1 -> 200
+ok    /api/v1/loans?size=1 -> 200
+ok    /api/v1/fines?size=1 -> 200
+ok    /api/v1/notifications?size=1 -> 200
+2026-12-23T11:40:47Z rolled back to library good
+
+real	1m37.016s
+exit code 1
+
+$ cat deploy/history.log
+2026-12-23T11:38:35Z deployed library good (before: library dev)
+2026-12-23T11:39:34Z FAILED library bad, going back to library good
+2026-12-23T11:40:47Z rolled back to library good
+alertmanager prom/alertmanager:v0.29.0 Up 10 minutes (healthy)
+catalog-db postgres:18-alpine Up 14 minutes (healthy)
+catalog-service library/catalog-service:good Up 54 seconds (healthy)
+circulation-db postgres:18-alpine Up 14 minutes (healthy)
+circulation-service library/circulation-service:good Up 53 seconds (healthy)
+elasticsearch elasticsearch:9.2.2 Up 10 minutes (healthy)
+fine-db postgres:18-alpine Up 14 minutes (healthy)
+fine-service library/fine-service:good Up 53 seconds (healthy)
+fluent-bit fluent/fluent-bit:4.2.0 Up 8 minutes
+gateway library/gateway:good Up 54 seconds (healthy)
+grafana grafana/grafana:12.3.0 Up 10 minutes (healthy)
+inventory-db postgres:18-alpine Up 14 minutes (healthy)
+inventory-service library/inventory-service:good Up 54 seconds (healthy)
+kafka apache/kafka:4.1.1 Up 14 minutes (healthy)
+keycloak keycloak/keycloak:26.4 Up 14 minutes (healthy)
+keycloak-db postgres:18-alpine Up 14 minutes (healthy)
+kibana kibana:9.2.2 Up 9 minutes (healthy)
+member-db postgres:18-alpine Up 14 minutes (healthy)
+member-service library/member-service:good Up 54 seconds (healthy)
+notification-db postgres:18-alpine Up 14 minutes (healthy)
+notification-service library/notification-service:good Up 54 seconds (healthy)
+prometheus prom/prometheus:v3.8.0 Up 3 minutes (healthy)
+redis redis:8-alpine Up 14 minutes (healthy)

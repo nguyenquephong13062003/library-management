@@ -1,0 +1,84 @@
+services:
+  elasticsearch:
+    image: elasticsearch:9.2.2
+    restart: unless-stopped
+    networks: [logging]
+    environment:
+      discovery.type: single-node
+      # Only Fluent Bit and Kibana share this network, and the port is not published.
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+    volumes: [elasticsearch-data:/usr/share/elasticsearch/data]
+    deploy:
+      resources:
+        limits: { cpus: "1.5", memory: 2G }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=3s'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+      start_interval: 3s
+
+  kibana:
+    image: kibana:9.2.2
+    restart: unless-stopped
+    networks: [edge, logging]
+    # Kibana has no login here: never publish this port without a proxy that asks for one.
+    ports: ["127.0.0.1:5601:5601"]
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      TELEMETRY_OPTIN: "false"
+      XPACK_FLEET_AGENTS_ENABLED: "false"
+      NODE_OPTIONS: --max-old-space-size=768
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 1280M }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:5601/api/status > /dev/null"]
+      interval: 10s
+      timeout: 8s
+      retries: 12
+      start_period: 180s
+      start_interval: 5s
+
+  # Runs once per start: index template, 7-day retention and the Kibana data view.
+  logging-setup:
+    image: elasticsearch:9.2.2
+    restart: "no"
+    networks: [logging]
+    entrypoint: ["bash", "/setup/setup.sh"]
+    volumes: [./deploy/logging:/setup:ro]
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+      kibana: { condition: service_healthy }
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 128M }
+
+  fluent-bit:
+    image: fluent/fluent-bit:4.2.0
+    restart: unless-stopped
+    networks: [logging]
+    command: ["/fluent-bit/bin/fluent-bit", "-c", "/fluent-bit/etc/library/fluent-bit.yaml"]
+    volumes:
+      - ./deploy/logging:/fluent-bit/etc/library:ro
+      - ${DOCKER_CONTAINERS_DIR:-/var/lib/docker/containers}:/var/lib/docker/containers:ro
+      # Remembers how far each file was read, so a restart neither loses nor repeats lines.
+      - fluent-bit-data:/var/lib/fluent-bit
+    depends_on:
+      # The template must exist before the first line creates the data stream.
+      logging-setup: { condition: service_completed_successfully }
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+
+networks:
+  logging:
+    internal: true
+
+volumes:
+  elasticsearch-data:
+  fluent-bit-data:

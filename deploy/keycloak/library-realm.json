@@ -1,0 +1,218 @@
+{
+  "realm": "library",
+  "displayName": "Hệ thống quản lý thư viện",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      {
+        "name": "ADMIN",
+        "description": "Quản trị viên"
+      },
+      {
+        "name": "LIBRARIAN",
+        "description": "Thủ thư"
+      },
+      {
+        "name": "MEMBER",
+        "description": "Độc giả"
+      },
+      {
+        "name": "SERVICE",
+        "description": "Internal calls between services; never give it to a person"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "library-web",
+      "name": "Browser application",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:3000/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "library-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "library-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "library-postman",
+      "name": "Password login for Postman and the smoke test; disable it when real readers use the system",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "library-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "library-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "circulation-service",
+      "name": "Calls from circulation-service to other services",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${CIRCULATION_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "library-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "library-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "inventory-service",
+      "name": "Calls from inventory-service to other services",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${INVENTORY_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "library-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "library-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "username": "admin1",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin1@library.example",
+      "firstName": "An",
+      "lastName": "Quản trị",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "username": "librarian1",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "librarian1@library.example",
+      "firstName": "Bình",
+      "lastName": "Thủ thư",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "LIBRARIAN"
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "username": "reader1",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "reader1@library.example",
+      "firstName": "Chi",
+      "lastName": "Độc giả",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "MEMBER"
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "username": "reader2",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "reader2@library.example",
+      "firstName": "Dũng",
+      "lastName": "Độc giả",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "MEMBER"
+      ]
+    },
+    {
+      "username": "service-account-circulation-service",
+      "enabled": true,
+      "serviceAccountClientId": "circulation-service",
+      "realmRoles": [
+        "SERVICE"
+      ]
+    },
+    {
+      "username": "service-account-inventory-service",
+      "enabled": true,
+      "serviceAccountClientId": "inventory-service",
+      "realmRoles": [
+        "SERVICE"
+      ]
+    }
+  ]
+}

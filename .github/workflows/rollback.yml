@@ -1,0 +1,32 @@
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to go back
+        type: choice
+        options: [staging, production]
+        required: true
+      image-tag:
+        description: Commit SHA of the version to run; see deploy/history.log on the server
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: delivery-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    uses: ./.github/workflows/deploy.yml
+    permissions:
+      contents: read
+      packages: read
+    with:
+      environment: ${{ inputs.environment }}
+      image-tag: ${{ inputs.image-tag }}
+    secrets: inherit

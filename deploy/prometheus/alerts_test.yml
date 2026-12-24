@@ -1,0 +1,46 @@
+# Run with: promtool test rules alerts_test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 15s
+
+tests:
+  - interval: 15s
+    input_series:
+      - { series: 'up{job="library", application="fine-service"}', values: "1x4 0x12" }
+    alert_rule_test:
+      - { eval_time: 1m30s, alertname: ServiceDown, exp_alerts: [] }
+      - eval_time: 3m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: library, application: fine-service }
+            exp_annotations:
+              summary: fine-service is down
+              description: Prometheus has not reached it for over a minute. Look at docker compose ps and its logs.
+
+  - interval: 1m
+    input_series:
+      - { series: 'http_server_requests_seconds_count{application="gateway", status="200"}', values: "0+90x15" }
+      - { series: 'http_server_requests_seconds_count{application="gateway", status="503"}', values: "0+10x15" }
+      - { series: 'http_server_requests_seconds_count{application="fine-service", status="200"}', values: "0+99x15" }
+      - { series: 'http_server_requests_seconds_count{application="fine-service", status="500"}', values: "0+1x15" }
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HighErrorRate
+        exp_alerts:
+          - exp_labels: { severity: critical, application: gateway }
+            exp_annotations:
+              summary: gateway fails 10% of its requests
+              description: Search Kibana for service.name and log.level ERROR in the same period.
+
+  - interval: 1m
+    input_series:
+      - { series: 'library_dead_letters_total{application="fine-service", topic="t"}', values: "_x5 1x30" }
+    alert_rule_test:
+      - { eval_time: 4m, alertname: DeadLetters, exp_alerts: [] }
+      - eval_time: 7m
+        alertname: DeadLetters
+        exp_alerts:
+          - exp_labels: { severity: critical, application: fine-service, topic: t }
+            exp_annotations:
+              summary: fine-service could not handle a message from t
+              description: The message is kept in the topic with the suffix .fine-service.dlt.
+      - { eval_time: 30m, alertname: DeadLetters, exp_alerts: [] }

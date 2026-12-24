@@ -1,0 +1,120 @@
+spring:
+  application:
+    name: circulation-service
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/circulation}
+    username: ${DB_USERNAME:circulation}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_batch_fetch_size: 100
+        jdbc:
+          time_zone: UTC
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+    template:
+      observation-enabled: true
+  http:
+    clients:
+      connect-timeout: 1s
+      read-timeout: 3s
+  cloud:
+    circuitbreaker:
+      resilience4j:
+        # The HTTP client enforces the timeouts, so calls stay on the request thread.
+        disable-thread-pool: true
+        disable-time-limiter: true
+  messages:
+    fallback-to-system-locale: false
+  mvc:
+    problemdetails:
+      enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OIDC_ISSUER_URI:http://localhost:8180/realms/library}
+          # Read separately because containers reach Keycloak by another host name than the issuer.
+          jwk-set-uri: ${OIDC_JWK_SET_URI:http://localhost:8180/realms/library/protocol/openid-connect/certs}
+          audiences: library-api
+      client:
+        registration:
+          library-internal:
+            provider: keycloak
+            client-id: ${SERVICE_CLIENT_ID:circulation-service}
+            client-secret: ${SERVICE_CLIENT_SECRET:}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: ${OIDC_TOKEN_URI:http://localhost:8180/realms/library/protocol/openid-connect/token}
+
+server:
+  port: ${SERVER_PORT:8104}
+  shutdown: graceful
+
+management:
+  server:
+    port: ${MANAGEMENT_SERVER_PORT:9104}
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  # Trace IDs are used in logs and error bodies; no trace collector is part of this system.
+  tracing:
+    export:
+      enabled: false
+  otlp:
+    metrics:
+      export:
+        enabled: false
+
+logging:
+  pattern:
+    correlation: "[%X{correlationId:-}] [%X{traceId:-}] "
+
+library:
+  services:
+    catalog-url: ${CATALOG_SERVICE_URL:http://localhost:8101}
+    member-url: ${MEMBER_SERVICE_URL:http://localhost:8102}
+    inventory-url: ${INVENTORY_SERVICE_URL:http://localhost:8103}
+  time-zone: Asia/Ho_Chi_Minh
+  loans:
+    loan-days: 14
+    max-active-loans: 5
+    renewal-days: 7
+    max-renewals: 2
+    due-soon-days: 2
+    # A loan still PENDING after this long lost its reply from inventory-service.
+    pending-timeout: 30s
+  jobs:
+    enabled: true
+    reminder-cron: ${REMINDER_CRON:0 0 8 * * *}
+    reconcile-delay: 30s
+    outbox-delay: 1s

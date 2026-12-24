@@ -1,0 +1,996 @@
+openapi: 3.1.0
+info:
+  title: Library circulation-service API
+  version: 1.0.0
+  description: Hợp đồng v1, duyệt ngày 23/12/2026
+servers:
+- url: http://localhost:8080
+security:
+- bearerAuth: []
+tags:
+- name: circulation
+paths:
+  /api/v1/loans:
+    post:
+      operationId: createLoan
+      summary: Tạo phiếu mượn
+      tags:
+      - circulation
+      x-api-id: API-032
+      x-requirements:
+      - BR-009
+      - BR-013
+      - BR-015
+      - BR-016
+      - BR-020
+      - BR-031
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: '-'
+        SERVICE: '-'
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLoanRequest'
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseLoanResponse'
+          headers:
+            Location:
+              schema:
+                type: string
+        '202':
+          description: Inventory chưa phản hồi; phiếu PENDING, hệ thống tự đối soát
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseLoanResponse'
+          headers:
+            Location:
+              schema:
+                type: string
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/loans
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/loans
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/loans
+                    errorCode: ACCESS_DENIED
+        '409':
+          description: 'IDEMPOTENCY_KEY_REUSED: Cùng key, khác nội dung'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                IDEMPOTENCY_KEY_REUSED:
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: Cùng key, khác nội dung
+                    instance: /api/v1/loans
+                    errorCode: IDEMPOTENCY_KEY_REUSED
+        '422':
+          description: 'LOAN_MEMBER_NOT_FOUND: Không có độc giả; MEMBER_CARD_NOT_USABLE: Thẻ bị khóa, đóng hoặc hết hạn; LOAN_BOOK_NOT_AVAILABLE:
+            Đầu sách không tồn tại hoặc đã ngừng; LOAN_LIMIT_EXCEEDED: Đã đạt số phiếu tối đa; NO_COPY_AVAILABLE: Hết bản
+            sao, phiếu chuyển REJECTED'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                LOAN_MEMBER_NOT_FOUND:
+                  value:
+                    type: about:blank
+                    title: Unprocessable Content
+                    status: 422
+                    detail: Không có độc giả
+                    instance: /api/v1/loans
+                    errorCode: LOAN_MEMBER_NOT_FOUND
+                MEMBER_CARD_NOT_USABLE:
+                  value:
+                    type: about:blank
+                    title: Unprocessable Content
+                    status: 422
+                    detail: Thẻ bị khóa, đóng hoặc hết hạn
+                    instance: /api/v1/loans
+                    errorCode: MEMBER_CARD_NOT_USABLE
+                LOAN_BOOK_NOT_AVAILABLE:
+                  value:
+                    type: about:blank
+                    title: Unprocessable Content
+                    status: 422
+                    detail: Đầu sách không tồn tại hoặc đã ngừng
+                    instance: /api/v1/loans
+                    errorCode: LOAN_BOOK_NOT_AVAILABLE
+                LOAN_LIMIT_EXCEEDED:
+                  value:
+                    type: about:blank
+                    title: Unprocessable Content
+                    status: 422
+                    detail: Đã đạt số phiếu tối đa
+                    instance: /api/v1/loans
+                    errorCode: LOAN_LIMIT_EXCEEDED
+                NO_COPY_AVAILABLE:
+                  value:
+                    type: about:blank
+                    title: Unprocessable Content
+                    status: 422
+                    detail: Hết bản sao, phiếu chuyển REJECTED
+                    instance: /api/v1/loans
+                    errorCode: NO_COPY_AVAILABLE
+        '503':
+          description: 'DEPENDENCY_UNAVAILABLE: Service phụ thuộc không phản hồi'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                DEPENDENCY_UNAVAILABLE:
+                  value:
+                    type: about:blank
+                    title: Service Unavailable
+                    status: 503
+                    detail: Service phụ thuộc không phản hồi
+                    instance: /api/v1/loans
+                    errorCode: DEPENDENCY_UNAVAILABLE
+    get:
+      operationId: listLoans
+      summary: Danh sách phiếu mượn
+      tags:
+      - circulation
+      x-api-id: API-033
+      x-requirements:
+      - BR-015
+      - BR-019
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: OWN
+        SERVICE: '-'
+      parameters:
+      - name: memberId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+      - name: overdue
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: dueFrom
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: dueTo
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 50
+        description: Chỉ nhận field được khai báo, ví dụ createdAt,desc
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseListLoanSummaryResponse'
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/loans
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/loans
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/loans
+                    errorCode: ACCESS_DENIED
+  /api/v1/loans/{id}:
+    get:
+      operationId: getLoan
+      summary: Xem phiếu mượn
+      tags:
+      - circulation
+      x-api-id: API-034
+      x-requirements:
+      - BR-019
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: OWN
+        SERVICE: '-'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseLoanResponse'
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/loans/{id}
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/loans/{id}
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/loans/{id}
+                    errorCode: ACCESS_DENIED
+        '404':
+          description: 'LOAN_NOT_FOUND: Không tồn tại hoặc ngoài phạm vi dữ liệu'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                LOAN_NOT_FOUND:
+                  value:
+                    type: about:blank
+                    title: Not Found
+                    status: 404
+                    detail: Không tồn tại hoặc ngoài phạm vi dữ liệu
+                    instance: /api/v1/loans/{id}
+                    errorCode: LOAN_NOT_FOUND
+  /api/v1/loans/{id}/return:
+    post:
+      operationId: returnLoan
+      summary: Trả sách
+      tags:
+      - circulation
+      x-api-id: API-035
+      x-requirements:
+      - BR-017
+      - BR-022
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: '-'
+        SERVICE: '-'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseLoanResponse'
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/loans/{id}/return
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/loans/{id}/return
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/loans/{id}/return
+                    errorCode: ACCESS_DENIED
+        '404':
+          description: 'LOAN_NOT_FOUND: Không tồn tại hoặc ngoài phạm vi dữ liệu'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                LOAN_NOT_FOUND:
+                  value:
+                    type: about:blank
+                    title: Not Found
+                    status: 404
+                    detail: Không tồn tại hoặc ngoài phạm vi dữ liệu
+                    instance: /api/v1/loans/{id}/return
+                    errorCode: LOAN_NOT_FOUND
+        '409':
+          description: 'LOAN_STATUS_CONFLICT: Phiếu không ở trạng thái BORROWED; VERSION_CONFLICT: version gửi lên đã cũ'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                LOAN_STATUS_CONFLICT:
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: Phiếu không ở trạng thái BORROWED
+                    instance: /api/v1/loans/{id}/return
+                    errorCode: LOAN_STATUS_CONFLICT
+                VERSION_CONFLICT:
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: version gửi lên đã cũ
+                    instance: /api/v1/loans/{id}/return
+                    errorCode: VERSION_CONFLICT
+  /api/v1/loans/{id}/renew:
+    post:
+      operationId: renewLoan
+      summary: Gia hạn
+      tags:
+      - circulation
+      x-api-id: API-036
+      x-requirements:
+      - BR-009
+      - BR-018
+      - BR-021
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: OWN
+        SERVICE: '-'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseLoanResponse'
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/loans/{id}/renew
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/loans/{id}/renew
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/loans/{id}/renew
+                    errorCode: ACCESS_DENIED
+        '404':
+          description: 'LOAN_NOT_FOUND: Không tồn tại hoặc ngoài phạm vi dữ liệu'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                LOAN_NOT_FOUND:
+                  value:
+                    type: about:blank
+                    title: Not Found
+                    status: 404
+                    detail: Không tồn tại hoặc ngoài phạm vi dữ liệu
+                    instance: /api/v1/loans/{id}/renew
+                    errorCode: LOAN_NOT_FOUND
+        '409':
+          description: 'LOAN_STATUS_CONFLICT: Phiếu không ở trạng thái BORROWED; VERSION_CONFLICT: version gửi lên đã cũ'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                LOAN_STATUS_CONFLICT:
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: Phiếu không ở trạng thái BORROWED
+                    instance: /api/v1/loans/{id}/renew
+                    errorCode: LOAN_STATUS_CONFLICT
+                VERSION_CONFLICT:
+                  value:
+                    type: about:blank
+                    title: Conflict
+                    status: 409
+                    detail: version gửi lên đã cũ
+                    instance: /api/v1/loans/{id}/renew
+                    errorCode: VERSION_CONFLICT
+        '422':
+          description: 'MEMBER_CARD_NOT_USABLE: Thẻ bị khóa, đóng hoặc hết hạn; LOAN_RENEWAL_LIMIT_EXCEEDED: Đã gia hạn đủ
+            số lần; LOAN_OVERDUE: Phiếu đã quá hạn'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                MEMBER_CARD_NOT_USABLE:
+                  value:
+                    type: about:blank
+                    title: Unprocessable Content
+                    status: 422
+                    detail: Thẻ bị khóa, đóng hoặc hết hạn
+                    instance: /api/v1/loans/{id}/renew
+                    errorCode: MEMBER_CARD_NOT_USABLE
+                LOAN_RENEWAL_LIMIT_EXCEEDED:
+                  value:
+                    type: about:blank
+                    title: Unprocessable Content
+                    status: 422
+                    detail: Đã gia hạn đủ số lần
+                    instance: /api/v1/loans/{id}/renew
+                    errorCode: LOAN_RENEWAL_LIMIT_EXCEEDED
+                LOAN_OVERDUE:
+                  value:
+                    type: about:blank
+                    title: Unprocessable Content
+                    status: 422
+                    detail: Phiếu đã quá hạn
+                    instance: /api/v1/loans/{id}/renew
+                    errorCode: LOAN_OVERDUE
+        '503':
+          description: 'DEPENDENCY_UNAVAILABLE: Service phụ thuộc không phản hồi'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                DEPENDENCY_UNAVAILABLE:
+                  value:
+                    type: about:blank
+                    title: Service Unavailable
+                    status: 503
+                    detail: Service phụ thuộc không phản hồi
+                    instance: /api/v1/loans/{id}/renew
+                    errorCode: DEPENDENCY_UNAVAILABLE
+  /api/v1/loans/{id}/renewals:
+    get:
+      operationId: listLoanRenewals
+      summary: Lịch sử gia hạn
+      tags:
+      - circulation
+      x-api-id: API-037
+      x-requirements:
+      - BR-018
+      x-permissions:
+        ADMIN: ALL
+        LIBRARIAN: ALL
+        MEMBER: OWN
+        SERVICE: '-'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 50
+        description: Chỉ nhận field được khai báo, ví dụ createdAt,desc
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseListLoanRenewalResponse'
+        '400':
+          description: 'VALIDATION_FAILED: Dữ liệu sai định dạng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                VALIDATION_FAILED:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: Dữ liệu sai định dạng
+                    instance: /api/v1/loans/{id}/renewals
+                    errorCode: VALIDATION_FAILED
+        '401':
+          description: 'UNAUTHENTICATED: Thiếu token hoặc token sai'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                UNAUTHENTICATED:
+                  value:
+                    type: about:blank
+                    title: Unauthorized
+                    status: 401
+                    detail: Thiếu token hoặc token sai
+                    instance: /api/v1/loans/{id}/renewals
+                    errorCode: UNAUTHENTICATED
+        '403':
+          description: 'ACCESS_DENIED: Vai trò không được dùng'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    type: about:blank
+                    title: Forbidden
+                    status: 403
+                    detail: Vai trò không được dùng
+                    instance: /api/v1/loans/{id}/renewals
+                    errorCode: ACCESS_DENIED
+        '404':
+          description: 'LOAN_NOT_FOUND: Không tồn tại hoặc ngoài phạm vi dữ liệu'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              examples:
+                LOAN_NOT_FOUND:
+                  value:
+                    type: about:blank
+                    title: Not Found
+                    status: 404
+                    detail: Không tồn tại hoặc ngoài phạm vi dữ liệu
+                    instance: /api/v1/loans/{id}/renewals
+                    errorCode: LOAN_NOT_FOUND
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    CreateLoanRequest:
+      type: object
+      required:
+      - memberId
+      - bookId
+      properties:
+        memberId:
+          type: string
+          format: uuid
+        bookId:
+          type: string
+          format: uuid
+    LoanSummaryResponse:
+      type: object
+      required:
+      - id
+      - memberId
+      - bookId
+      - bookTitle
+      - status
+      - isOverdue
+      properties:
+        id:
+          type: string
+          format: uuid
+        memberId:
+          type: string
+          format: uuid
+        bookId:
+          type: string
+          format: uuid
+        bookTitle:
+          type: string
+        status:
+          type: string
+          description: Client phải xử lý được giá trị chưa biết
+          examples:
+          - PENDING
+          x-known-values:
+          - PENDING
+          - BORROWED
+          - RETURNED
+          - REJECTED
+        dueOn:
+          type: string
+          format: date
+        isOverdue:
+          type: boolean
+    LoanResponse:
+      type: object
+      required:
+      - id
+      - memberId
+      - bookId
+      - bookTitle
+      - status
+      - isOverdue
+      - renewalCount
+      - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        memberId:
+          type: string
+          format: uuid
+        bookId:
+          type: string
+          format: uuid
+        bookTitle:
+          type: string
+        bookCopyId:
+          type: string
+          format: uuid
+        copyBarcode:
+          type: string
+        status:
+          type: string
+          description: Client phải xử lý được giá trị chưa biết
+          examples:
+          - PENDING
+          x-known-values:
+          - PENDING
+          - BORROWED
+          - RETURNED
+          - REJECTED
+        borrowedAt:
+          type: string
+          format: date-time
+        dueOn:
+          type: string
+          format: date
+          description: Có từ khi phiếu BORROWED
+        returnedAt:
+          type: string
+          format: date-time
+        isOverdue:
+          type: boolean
+        renewalCount:
+          type: integer
+        rejectionReason:
+          type: string
+        version:
+          type: integer
+          format: int64
+    LoanRenewalResponse:
+      type: object
+      required:
+      - id
+      - renewalNumber
+      - previousDueOn
+      - newDueOn
+      - renewedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        renewalNumber:
+          type: integer
+        previousDueOn:
+          type: string
+          format: date
+        newDueOn:
+          type: string
+          format: date
+        renewedAt:
+          type: string
+          format: date-time
+    ProblemDetail:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - errorCode
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errorCode:
+          type: string
+        traceId:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            required:
+            - field
+            - message
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+    PageMeta:
+      type: object
+      required:
+      - page
+      - size
+      - totalElements
+      - totalPages
+      properties:
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+    ApiResponseLoanResponse:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          $ref: '#/components/schemas/LoanResponse'
+    ApiResponseListLoanSummaryResponse:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoanSummaryResponse'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    ApiResponseListLoanRenewalResponse:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoanRenewalResponse'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
